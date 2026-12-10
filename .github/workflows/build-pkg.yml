@@ -1,0 +1,50 @@
+name: Build PS4 HelloWorld PKG
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      OPENORBI_ROOT: ${{ runner.temp }}/openorbis
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build git
+
+      - name: Clone OpenOrbis SDK
+        run: |
+          git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis.git "$OPENORBI_ROOT"
+
+      - name: Configure CMake
+        run: |
+          cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -G Ninja
+
+      - name: Build hello_self
+        run: cmake --build build --target hello_self
+
+      - name: Get GoldHEN pkg_tool
+        run: |
+          git clone --depth 1 https://github.com/GoldHEN/GoldHEN.git "$HOME/goldhen"
+          cp "$HOME/goldhen/pkg_tool/pkg_tool" /usr/local/bin/
+          chmod +x /usr/local/bin/pkg_tool
+
+      - name: Pack .self into .pkg (GoldHEN signing)
+        run: |
+          SELF=$(find build -name "hello_self.self")
+          pkg_tool pack -k pkg/goldhen_key.pem -o HelloWorld.pkg "$SELF"
+
+      - name: Upload .pkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HelloWorld.pkg
+          path: HelloWorld.pkg
